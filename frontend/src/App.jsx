@@ -212,6 +212,7 @@ function Review({ scanId, setError, goHistory }) {
             <button className="primary" disabled={!counts.approved} onClick={doPreview}>Preview {counts.approved || 0} changes…</button>
           </div>
         </div>
+        <div className="scroll">
         <table className="sugs">
           <thead>
             <tr>
@@ -232,6 +233,7 @@ function Review({ scanId, setError, goHistory }) {
             {!shown.length && <tr><td colSpan={7} className="muted">{scan.status === 'running' ? 'Waiting for the model…' : 'Nothing here.'}</td></tr>}
           </tbody>
         </table>
+        </div>
       </section>
       {preview && <ApplyModal preview={preview} onApply={doApply} onClose={() => setPreview(null)} goHistory={goHistory} />}
     </>

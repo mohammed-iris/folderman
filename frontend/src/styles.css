@@ -9,7 +9,7 @@
   input, select, button { color: var(--ink); background: #2a2a27; }
 }
 * { box-sizing: border-box; }
-body { margin: 0; }
+body { margin: 0; font-size: 14px; line-height: 1.45; }
 .app { max-width: 1280px; margin: 0 auto; padding: 16px 20px 60px; }
 header { display: flex; align-items: center; gap: 24px; margin-bottom: 16px; }
 header h1 { font-size: 22px; margin: 0; letter-spacing: -0.02em; }
@@ -79,7 +79,7 @@ code { font-size: 12px; }
 .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; padding: 20px; }
 .modal { background: var(--card); border-radius: var(--r2); padding: 20px; max-width: 960px; width: 100%; max-height: 85vh; overflow: auto; }
 .batch { border-top: 1px solid var(--line); padding: 8px 0; }
-.card { overflow-x: auto; }
+.scroll { overflow-x: auto; }
 @media (max-width: 720px) {
   header { flex-wrap: wrap; gap: 8px 16px; }
   .why { grid-template-columns: 1fr; }
