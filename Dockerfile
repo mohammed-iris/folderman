@@ -18,5 +18,5 @@ COPY backend/folderman ./folderman
 COPY --from=ui /ui/dist ./static
 RUN mkdir -p /data /config && chmod 777 /config
 EXPOSE 8080
-HEALTHCHECK CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8080/api/scans')" || exit 1
+HEALTHCHECK CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8080/api/health')" || exit 1
 CMD ["uvicorn", "folderman.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080"]

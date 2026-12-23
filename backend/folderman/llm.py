@@ -151,7 +151,7 @@ class LLMClient:
                 confidence=max(0.0, min(1.0, float(data.get("confidence", 0) or 0))),
             )
             return s, t
-        except (LLMError, ValueError, TypeError, KeyError) as e:
+        except (LLMError, ValueError, TypeError, KeyError, IndexError, AttributeError) as e:
             t.error = str(e)
             return None, t
 
@@ -170,7 +170,7 @@ class LLMClient:
                 if src in mapping and dst:
                     mapping[src] = dst
             return mapping, str(data.get("reason", "")), t
-        except (LLMError, ValueError, TypeError, KeyError) as e:
+        except (LLMError, ValueError, TypeError, KeyError, IndexError, AttributeError) as e:
             t.error = str(e)
             return identity, "", t
 

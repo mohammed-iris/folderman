@@ -12,6 +12,8 @@ services:
       FOLDERMAN_LLM_URL: http://host.docker.internal:1234/v1
       # Leave empty to use the model loaded in LM Studio (vision models preferred).
       FOLDERMAN_LLM_MODEL: ""
+      # Anyone who can open port 8080 can rename files in the mounted folders. Set a password to stop that.
+      FOLDERMAN_PASSWORD: ""
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:

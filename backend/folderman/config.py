@@ -23,6 +23,9 @@ class Settings:
     config_dir: Path = field(default_factory=lambda: Path(os.environ.get("FOLDERMAN_CONFIG", "/config")))
     thumbnail_px: int = field(default_factory=lambda: int(os.environ.get("FOLDERMAN_THUMBNAIL_PX", "512")))
 
+    # Optional. When set, the browser asks for it (any user name).
+    password: str = field(default_factory=lambda: os.environ.get("FOLDERMAN_PASSWORD", ""))
+
     @property
     def db_path(self) -> Path:
         return self.config_dir / "folderman.db"

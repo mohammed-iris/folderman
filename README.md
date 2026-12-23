@@ -57,6 +57,7 @@ Every applied change is stored in the database and appended to `/config/changes.
 | `FOLDERMAN_LLM_TIMEOUT` | `180` | Seconds to wait per file |
 | `FOLDERMAN_ROOTS` | `/data` | Comma-separated folders that may be scanned and changed |
 | `FOLDERMAN_CONFIG` | `/config` | Database and change log |
+| `FOLDERMAN_PASSWORD` | empty | When set, the browser asks for it (any user name) |
 | `FOLDERMAN_THUMBNAIL_PX` | `512` | Longest side of the image sent to the model |
 
 Answers are cached per file content, so re-scanning a folder only asks the model about new or changed files.
