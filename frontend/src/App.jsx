@@ -25,7 +25,7 @@ export default function App() {
         </nav>
         <ModelStatus status={status} onRefresh={refreshStatus} />
       </header>
-      {error && <div className="banner err" onClick={() => setError('')}>{error}</div>}
+      {error && <button className="banner err" title="Dismiss" onClick={() => setError('')}>{error}</button>}
       {tab === 'review' ? (
         <>
           <ScanPanel status={status} scanId={scanId} setScanId={setScanId} setError={setError} />
@@ -41,9 +41,9 @@ export default function App() {
 function ModelStatus({ status, onRefresh }) {
   if (!status) return <div className="pill">Checking model…</div>
   return (
-    <div className={`pill ${status.llm_ok ? 'ok' : 'bad'}`} title={status.llm_error || status.llm_url} onClick={onRefresh}>
+    <button className={`pill ${status.llm_ok ? 'ok' : 'bad'}`} title={status.llm_error || status.llm_url} onClick={onRefresh}>
       {status.llm_ok ? `● ${status.model}` : `● Model server unreachable (${status.llm_url})`}
-    </div>
+    </button>
   )
 }
 
@@ -56,17 +56,18 @@ function ScanPanel({ status, scanId, setScanId, setError }) {
 
   const go = (p) => api.browse(p).then(setBrowse).catch((e) => setError(e.message))
   useEffect(() => { go('') }, [])
-  useEffect(() => { api.scans().then(setScans) }, [scanId])
+  useEffect(() => { api.scans().then(setScans).catch((e) => setError(e.message)) }, [scanId])
 
   useEffect(() => {
     if (!scanId) return
     let stop = false
     const tick = async () => {
-      const s = await api.scan(scanId)
+      let s
+      try { s = await api.scan(scanId) } catch { if (!stop) setTimeout(tick, 3000); return }  // server busy or restarting
       if (stop) return
       setScan(s)
       if (s.status === 'running') setTimeout(tick, 1000)
-      else api.scans().then(setScans)
+      else api.scans().then(setScans).catch(() => {})
     }
     tick()
     return () => { stop = true }
@@ -127,7 +128,7 @@ function ScanProgress({ scan }) {
       <div className="bar"><div style={{ width: `${scan.status === 'running' ? pct : 100}%` }} /></div>
       <span>
         Scan #{scan.id} · {scan.status} · {scan.done}/{scan.total} files {scan.model && `· model ${scan.model}`}
-        {scan.status === 'running' && <button onClick={() => api.cancel(scan.id)}>Cancel</button>}
+        {scan.status === 'running' && <button onClick={() => api.cancel(scan.id).catch(() => {})}>Cancel</button>}
       </span>
       {scan.error && <div className="banner err">{scan.error}</div>}
     </div>
@@ -152,7 +153,8 @@ function Review({ scanId, setError, goHistory }) {
   useEffect(() => {
     let stop = false
     const tick = async () => {
-      const s = await load()
+      let s
+      try { s = await load() } catch { if (!stop) setTimeout(tick, 3000); return }
       if (!stop && s.status === 'running') setTimeout(tick, 2000)
     }
     tick()
@@ -168,9 +170,11 @@ function Review({ scanId, setError, goHistory }) {
 
   const update = (s) => setItems((xs) => xs.map((x) => (x.id === s.id ? s : x)))
   const setStatusFor = async (ids, status) => {
-    await api.bulkStatus(ids, status)
-    setSelected(new Set())
-    load()
+    try {
+      await api.bulkStatus(ids, status)
+      setSelected(new Set())
+      await load()
+    } catch (e) { setError(e.message) }
   }
   const counts = useMemo(() => items.reduce((c, s) => ({ ...c, [s.status]: (c[s.status] || 0) + 1 }), {}), [items])
 
@@ -211,7 +215,7 @@ function Review({ scanId, setError, goHistory }) {
         <table className="sugs">
           <thead>
             <tr>
-              <th><input type="checkbox" checked={shown.length > 0 && shown.every((s) => selected.has(s.id))}
+              <th><input type="checkbox" aria-label="Select all" checked={shown.length > 0 && shown.every((s) => selected.has(s.id))}
                 onChange={(e) => setSelected(new Set(e.target.checked ? shown.map((s) => s.id) : []))} /></th>
               <th>Now</th><th>Suggested folder</th><th>Suggested name</th><th>Confidence</th><th>Status</th><th></th>
             </tr>
@@ -245,16 +249,16 @@ function Row({ s, selected, isOpen, onSelect, onToggle, onChange, setError }) {
   const pct = Math.round(s.confidence * 100)
   return (
     <tr className={`st-${s.status} ${unchanged(s) ? 'same' : ''}`}>
-      <td><input type="checkbox" checked={selected} onChange={(e) => onSelect(e.target.checked)} /></td>
+      <td><input type="checkbox" aria-label={`Select ${s.rel_path}`} checked={selected} onChange={(e) => onSelect(e.target.checked)} /></td>
       <td className="path" title={s.rel_path}>{s.rel_path}</td>
       <td>
-        <input value={folder} disabled={locked} onChange={(e) => setFolder(e.target.value)}
+        <input aria-label="Suggested folder" value={folder} disabled={locked} onChange={(e) => setFolder(e.target.value)}
           onBlur={() => folder !== s.folder && save({ folder })} placeholder="(root)" />
         {s.folder !== s.model_folder && <div className="small muted">model said: {s.model_folder || '(root)'}</div>}
       </td>
       <td>
         <div className="namecell">
-          <input value={name} disabled={locked} onChange={(e) => setName(e.target.value)} onBlur={() => name !== s.new_name && save({ new_name: name })} />
+          <input aria-label="Suggested name" value={name} disabled={locked} onChange={(e) => setName(e.target.value)} onBlur={() => name !== s.new_name && save({ new_name: name })} />
           <span className="ext">{s.ext}</span>
         </div>
         {s.edited ? <div className="small muted">edited by you</div> : null}
@@ -263,8 +267,8 @@ function Row({ s, selected, isOpen, onSelect, onToggle, onChange, setError }) {
       <td>
         {locked ? <span className="tag applied">applied</span> : s.status === 'error' ? <span className="tag error" title={s.error}>model error</span> : (
           <span className="seg">
-            <button className={s.status === 'approved' ? 'on ok' : ''} onClick={() => save({ status: s.status === 'approved' ? 'pending' : 'approved' })}>✓</button>
-            <button className={s.status === 'rejected' ? 'on no' : ''} onClick={() => save({ status: s.status === 'rejected' ? 'pending' : 'rejected' })}>✕</button>
+            <button aria-label="Approve" aria-pressed={s.status === 'approved'} className={s.status === 'approved' ? 'on ok' : ''} onClick={() => save({ status: s.status === 'approved' ? 'pending' : 'approved' })}>✓</button>
+            <button aria-label="Reject" aria-pressed={s.status === 'rejected'} className={s.status === 'rejected' ? 'on no' : ''} onClick={() => save({ status: s.status === 'rejected' ? 'pending' : 'rejected' })}>✕</button>
           </span>
         )}
       </td>
@@ -275,8 +279,9 @@ function Row({ s, selected, isOpen, onSelect, onToggle, onChange, setError }) {
 
 function Detail({ id }) {
   const [d, setD] = useState(null)
-  useEffect(() => { api.suggestion(id).then(setD) }, [id])
+  useEffect(() => { api.suggestion(id).then(setD).catch((e) => setD({ failed: e.message })) }, [id])
   if (!d) return <div className="muted">Loading…</div>
+  if (d.failed) return <div className="err">{d.failed}</div>
   const t = d.transcript || {}
   const inp = d.inputs || {}
   return (
@@ -425,7 +430,7 @@ function History({ setError }) {
             <strong>Batch #{b.id}</strong>
             <span className="muted">{b.root} · {fmtTime(b.applied_at)} · {b.ops.length} changes</span>
             {b.undone_at ? <span className="tag">undone {fmtTime(b.undone_at)}</span>
-              : confirm === b.id ? (<><span>Undo all {b.ops.filter((o) => o.status === 'done').length} moves?</span>
+              : confirm === b.id ? (<><span>Undo all {b.ops.filter((o) => o.status === 'done' || o.status === 'undo_failed').length} moves?</span>
                 <button className="primary" onClick={() => undo(b.id)}>Yes, undo</button><button onClick={() => setConfirm(null)}>No</button></>)
               : <button onClick={() => setConfirm(b.id)}>Undo batch</button>}
           </div>

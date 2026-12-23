@@ -1,13 +1,17 @@
 """HTTP API and static UI."""
 from __future__ import annotations
 
+import base64
+import binascii
+import hmac
 import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from urllib.parse import urlsplit
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -16,6 +20,17 @@ from .engine import ScanRunner
 from .llm import LLMClient
 from .safety import Journal, SafetyError, clean_folder, clean_name, plan
 from .store import Store, suggestion_row
+
+
+def password_ok(header: str, password: str) -> bool:
+    kind, _, value = header.partition(" ")
+    if kind.lower() != "basic":
+        return False
+    try:
+        given = base64.b64decode(value, validate=True).partition(b":")[2]
+    except (binascii.Error, ValueError):
+        return False
+    return hmac.compare_digest(given, password.encode())
 
 
 class ScanRequest(BaseModel):
@@ -54,7 +69,30 @@ def create_app(settings: Settings | None = None, client_factory=None) -> FastAPI
     # Scans interrupted by a restart can't resume.
     store.x("UPDATE scans SET status='failed', error='interrupted by restart' WHERE status='running'")
 
+    journal.recover()
+
     app = FastAPI(title="folderman")
+
+    @app.middleware("http")
+    async def guard(request: Request, call_next):
+        if settings.password and request.url.path != "/api/health" \
+                and not password_ok(request.headers.get("authorization", ""), settings.password):
+            return JSONResponse({"detail": "Password needed"}, 401, {"WWW-Authenticate": 'Basic realm="folderman"'})
+        # Another website open in the same browser must not be able to move files.
+        origin = request.headers.get("origin")
+        hosts = {request.headers.get("host"), request.headers.get("x-forwarded-host")}  # the second behind a proxy
+        if origin and request.method not in {"GET", "HEAD", "OPTIONS"} \
+                and request.headers.get("sec-fetch-site") != "same-origin" and urlsplit(origin).netloc not in hosts:
+            return JSONResponse({"detail": "Request came from another website"}, 403)
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
+
+    @app.get("/api/health")
+    def health():
+        return {"ok": True}
 
     def scan_or_404(scan_id: int) -> dict:
         s = store.scan(scan_id)

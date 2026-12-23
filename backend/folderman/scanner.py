@@ -147,7 +147,8 @@ def _pdf(path: Path, info: FileInputs) -> None:
 def _docx(path: Path, info: FileInputs) -> None:
     member = "word/document.xml" if info.ext == ".docx" else "content.xml"
     with zipfile.ZipFile(path) as z:
-        xml = z.read(member).decode("utf-8", errors="replace")
+        with z.open(member) as f:  # only the start is needed, and a small file can unpack to gigabytes
+            xml = f.read(2_000_000).decode("utf-8", errors="replace")
     xml = re.sub(r"</(w:p|text:p)>", "\n", xml)
     info.text_excerpt = _clean(re.sub(r"<[^>]+>", "", xml))
 

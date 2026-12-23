@@ -45,7 +45,13 @@ class ScanRunner:
             if scan_id in self.cancelled:
                 self.store.x("UPDATE scans SET status='cancelled', finished_at=? WHERE id=?", (time.time(), scan_id))
                 return
-            info = scanner.extract(path, root, use_images=use_images, thumbnail_px=self.thumbnail_px)
+            try:
+                info = scanner.extract(path, root, use_images=use_images, thumbnail_px=self.thumbnail_px)
+            except OSError as e:  # no permission, or moved away during the scan: note it and go on
+                info = scanner.FileInputs(path.relative_to(root).as_posix(), path.name, path.suffix.lower(), "other", 0, "", "")
+                self._save(scan_id, info, None, {"error": f"Could not read the file: {e.strerror or e}"}, 0)
+                self.store.x("UPDATE scans SET done=? WHERE id=?", (i + 1, scan_id))
+                continue
             key = hashlib.sha1(
                 json.dumps([PROMPT_VERSION, model, use_images, info.name, info.fingerprint]).encode()
             ).hexdigest()
